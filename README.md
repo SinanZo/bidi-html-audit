@@ -48,6 +48,24 @@ Configuration accepts only `strict` and `fragment` booleans and `disable` and `e
 
 Use `--severity error` to hide warnings in the report without changing the exit status. `--summary` writes enabled, unfiltered diagnostic totals to stderr. `--sarif` emits SARIF 2.1.0 JSON; paths outside the current directory use absolute file URIs, so review reports before sharing. GitHub upload and schema certification are not performed by this tool. Configuration errors exit 2 and are printed to stderr. Existing JSON output remains a per-path array.
 
+## GitHub Actions integration (v0.5.0 candidate)
+
+After the v0.5.0 tag is published, add this step to a Linux workflow after checkout and site build. Python 3.10+ must be available (3.11+ for TOML). Pin to the full reviewed release commit SHA in production; the tag below illustrates usage after release.
+
+```yaml
+- name: Audit generated HTML
+  id: bidi
+  uses: SinanZo/bidi-html-audit@v0.5.0
+  with:
+    path: dist
+    strict: 'true'
+    format: sarif
+```
+
+Inputs: path (required, one file or directory), config (optional), strict (default false), format (json or sarif, default json), fail-on-findings (default true). Input paths and configuration must resolve within the workspace. No token, package installation, upload or repository write is performed by the action. It is not a filesystem sandbox; use trusted runners and appropriate permissions.
+
+Outputs: report-path is an absolute runner-local path when a report exists; exit-code is the auditor status when the auditor ran. Access the report in subsequent steps using `${{ steps.bidi.outputs.report-path }}`. Invalid settings can fail before outputs exist. Setting fail-on-findings to false permits lint failures (exit 1) only, not input errors (exit 2). Review reports before sharing. No automatic SARIF upload or Marketplace listing is included.
+
 ## Rules
 
 | Code | Check |

@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.4.0 — Unreleased candidate
+## 0.5.0 — Unreleased candidate
+
+- Add reusable composite GitHub Action for Linux runners with Python 3.10+.
+- Support JSON/SARIF outputs, strict checks, configuration and controlled lint failure behavior.
+- Validate action inputs, workspace path containment and integration behavior.
+- Preserve CLI behavior and zero runtime dependencies.
+
+## 0.4.0 — Pending release
 
 - Add explicit JSON configuration and TOML configuration on Python 3.11+.
 - Add rule disabling, exclusion patterns, severity filtering and stderr summaries.
