@@ -48,14 +48,14 @@ Configuration accepts only `strict` and `fragment` booleans and `disable` and `e
 
 Use `--severity error` to hide warnings in the report without changing the exit status. `--summary` writes enabled, unfiltered diagnostic totals to stderr. `--sarif` emits SARIF 2.1.0 JSON; paths outside the current directory use absolute file URIs, so review reports before sharing. GitHub upload and schema certification are not performed by this tool. Configuration errors exit 2 and are printed to stderr. Existing JSON output remains a per-path array.
 
-## GitHub Actions integration (v0.5.0 candidate)
+## GitHub Actions integration
 
-After the v0.5.0 tag is published, add this step to a Linux workflow after checkout and site build. Python 3.10+ must be available (3.11+ for TOML). Pin to the full reviewed release commit SHA in production; the tag below illustrates usage after release.
+After the v1.0.0 tag is published, add this step to a Linux workflow after checkout and site build. Python 3.10+ must be available (3.11+ for TOML). Pin to the full reviewed release commit SHA in production; the tag below illustrates usage after release.
 
 ```yaml
 - name: Audit generated HTML
   id: bidi
-  uses: SinanZo/bidi-html-audit@v0.5.0
+  uses: SinanZo/bidi-html-audit@v1.0.0
   with:
     path: dist
     strict: 'true'
@@ -77,6 +77,12 @@ Outputs: report-path is an absolute runner-local path when a report exists; exit
 | BIDI004 | Language/script and direction mismatch (warning) |
 | BIDI005 | Duplicate lang or dir attributes |
 | BIDI006 | Multiple HTML elements |
+
+## Compatibility and stability
+
+The CLI targets Python 3.10–3.14 on Linux, Windows and macOS. TOML requires Python 3.11+. The composite action targets Linux only. The v1 interface preserves the diagnostic codes, JSON array format and exit codes; heuristic improvements can expose new findings. BIDI004 is advisory unless strict mode is enabled. Supported LTR/RTL languages and scripts are conservative heuristics, not a complete language registry.
+
+See [release verification](docs/RELEASE.md) and [security policy](SECURITY.md).
 
 ## Limitations
 
