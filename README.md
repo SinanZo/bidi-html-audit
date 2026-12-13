@@ -24,7 +24,16 @@ python bidi_audit.py examples/needs-review.html --json --strict
 python -m unittest discover -s tests -v
 ```
 
-The first example returns 0; the second returns 1. Use `--fragment` for snippets without a root. Exit codes: 0 no blocking findings, 1 lint failure, 2 file-read failure. Warnings only fail with `--strict`.
+The first example returns 0; the second returns 1. Use `--fragment` for snippets without a root. Exit codes: 0 no blocking findings, 1 lint failure, 2 input, scan or file-read failure. Warnings only fail with `--strict`.
+
+## Audit a directory
+
+```sh
+bidi-html-audit ./dist --json --strict
+bidi-html-audit ./public ./landing.html
+```
+
+Directory inputs are scanned recursively for regular `.html` and `.htm` files (case-insensitive). Explicit regular file inputs may use any extension. Entries are visited in sorted order within each directory, and duplicate absolute paths are reported once. Discovered symbolic links and non-regular files are skipped; explicit symbolic link inputs are rejected. An empty directory, missing input or unreadable entry is reported as IO001 with exit code 2, even when other files have lint findings. JSON remains a list of per-path results. Scan only intended build or content directories; this is not a filesystem sandbox.
 
 ## Rules
 
