@@ -1,13 +1,21 @@
 # Changelog
 
-## 0.5.0 — Unreleased candidate
+## 1.0.0 — Release candidate
+
+- Improve direction heuristics for common LTR languages and positional script subtags.
+- Respect the first duplicate HTML attribute and flag invalid surrounding whitespace.
+- Accept syntactically shaped private-use language tags without inferring their direction.
+- Add cross-platform regression coverage, security policy and release verification instructions.
+- Preserve diagnostic identifiers, report formats, exit codes and zero runtime dependencies.
+
+## 0.5.0
 
 - Add reusable composite GitHub Action for Linux runners with Python 3.10+.
 - Support JSON/SARIF outputs, strict checks, configuration and controlled lint failure behavior.
 - Validate action inputs, workspace path containment and integration behavior.
 - Preserve CLI behavior and zero runtime dependencies.
 
-## 0.4.0 — Pending release
+## 0.4.0
 
 - Add explicit JSON configuration and TOML configuration on Python 3.11+.
 - Add rule disabling, exclusion patterns, severity filtering and stderr summaries.

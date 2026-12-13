@@ -12,10 +12,11 @@ import re
 import sys
 
 RTL_LANGS = {'ar','fa','he','ur','ps','sd','yi','dv','ug','ckb'}
+LTR_LANGS = {'en','fr','de','es','it','pt','nl','sv','da','no','fi','pl','cs','sk','ro','hu','tr','id','ms','vi','ru','uk','el','ja','ko','zh'}
 RTL_SCRIPTS = {'arab','hebr','thaa','nkoo','adlm','rohg','syrc','samr','mand'}
 LTR_SCRIPTS = {'latn','cyrl','grek','deva','hans','hant'}
 VOID = set('area base br col embed hr img input link meta param source track wbr'.split())
-LANG_SHAPE = re.compile(r'[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*\Z')
+LANG_SHAPE = re.compile(r'(?:[a-zA-Z]{2,8}(?:-[a-zA-Z0-9]{1,8})*|[xX](?:-[a-zA-Z0-9]{1,8})+)\Z')
 
 @dataclass(frozen=True)
 class Finding:
@@ -28,16 +29,25 @@ class Finding:
 
 def expected_direction(lang):
     parts = lang.lower().split('-')
-    # Explicit script overrides a language-level heuristic.
-    for part in parts[1:]:
-        if len(part) == 1:
-            break
-        if part in RTL_SCRIPTS:
+    # A script is positional: after the primary language and optional extlangs.
+    # Private-use and extension subtags are not script declarations.
+    if parts[0] == 'x':
+        return None
+    index = 1
+    while index < len(parts) and index <= 3 and len(parts[0]) <= 3 and len(parts[index]) == 3 and parts[index].isalpha():
+        index += 1
+    if index < len(parts):
+        script = parts[index]
+        if script in RTL_SCRIPTS:
             return 'rtl'
-        if part in LTR_SCRIPTS:
+        if script in LTR_SCRIPTS:
             return 'ltr'
+        if len(script) == 4 and script.isalpha():
+            return None
     if parts[0] in RTL_LANGS:
         return 'rtl'
+    if parts[0] in LTR_LANGS:
+        return 'ltr'
     return None
 
 
@@ -59,20 +69,23 @@ class Auditor(HTMLParser):
         self.inspect(tag, attrs, False)
 
     def inspect(self, tag, attrs, push):
-        values = dict(attrs)
+        # HTML tokenization keeps the first occurrence of duplicate attributes.
+        values = {}
+        for key, value in attrs:
+            values.setdefault(key, value)
         for key in ('lang','dir'):
             if sum(k == key for k, _ in attrs) > 1:
                 self.report('BIDI005', f'Duplicate {key} attribute.')
         parent_lang, parent_dir = self.stack[-1][1:] if self.stack else ('','ltr')
-        lang = (values.get('lang') or '').strip()
-        direction = (values.get('dir') or '').strip().lower()
+        lang = values.get('lang') or ''
+        direction = (values.get('dir') or '').lower()
         if tag == 'html':
             self.roots += 1
             if self.roots > 1:
                 self.report('BIDI006','Multiple html elements.')
-            if not lang:
+            if not lang.strip():
                 self.report('BIDI001','Document html element needs a non-empty lang attribute.')
-        if 'lang' in values and lang and not LANG_SHAPE.fullmatch(lang):
+        if 'lang' in values and lang.strip() and not LANG_SHAPE.fullmatch(lang):
             self.report('BIDI002','Language tag has an unexpected syntax; verify BCP 47.')
         if 'dir' in values and direction not in ('ltr','rtl','auto'):
             self.report('BIDI003','dir must be ltr, rtl or auto.')
@@ -81,7 +94,7 @@ class Auditor(HTMLParser):
         if tag == 'bdi' and 'dir' not in values:
             effective_dir = 'auto'
         if tag == 'html' or 'lang' in values or 'dir' in values:
-            expected = expected_direction(effective_lang)
+            expected = expected_direction(effective_lang) if LANG_SHAPE.fullmatch(effective_lang) else None
             if expected and effective_dir not in (expected,'auto'):
                 self.report('BIDI004',f'Language/script suggests {expected}, but inherited or declared direction is {effective_dir}; review this context.','warning')
         if push:
