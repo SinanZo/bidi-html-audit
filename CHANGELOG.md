@@ -1,6 +1,13 @@
 # Changelog
 
-## 0.3.0 — Unreleased candidate
+## 0.4.0 — Unreleased candidate
+
+- Add explicit JSON configuration and TOML configuration on Python 3.11+.
+- Add rule disabling, exclusion patterns, severity filtering and stderr summaries.
+- Add SARIF 2.1.0 output and regression coverage.
+- Preserve default CLI behavior and zero runtime dependencies.
+
+## 0.3.0
 
 - Audit multiple files and recursively discover HTML files in directory inputs.
 - Deduplicate repeated paths and report empty directories and scan errors.
