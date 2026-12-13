@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "bidi-html-audit"
+version = "0.2.0"
+description = "Offline HTML language and direction metadata auditor"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+keywords = ["html", "rtl", "bidi", "accessibility", "internationalization"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Environment :: Console",
+    "Topic :: Software Development :: Quality Assurance",
+]
+
+[project.urls]
+Repository = "https://github.com/SinanZo/bidi-html-audit"
+Issues = "https://github.com/SinanZo/bidi-html-audit/issues"
+Changelog = "https://github.com/SinanZo/bidi-html-audit/blob/main/CHANGELOG.md"
+
+[project.scripts]
+bidi-html-audit = "bidi_audit:main"
+
+[tool.setuptools]
+py-modules = ["bidi_audit"]
