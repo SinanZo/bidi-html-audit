@@ -2,6 +2,18 @@
 
 Offline, dependency-free HTML linter for language and direction metadata in Arabic/English and other bidirectional interfaces. Intended for rendered HTML and static templates, not JSX source. No uploads, tokens, telemetry or network calls.
 
+## Install from source
+
+The distribution is not yet published on PyPI. Clone this repository, then from its root run:
+
+```sh
+python -m pip install .
+bidi-html-audit examples/valid.html --strict
+python -m bidi_audit examples/valid.html --strict
+```
+
+Installation may download build tools; the installed auditor itself has no runtime dependencies and makes no network requests. Use a virtual environment for installation.
+
 ## Quick start
 
 Requires Python 3.10+. From the repository root:
@@ -32,7 +44,7 @@ Static heuristic only. Does not implement the HTML5 parsing algorithm, validate 
 
 ## Contributing
 
-Submit reproducible cases with expected and actual output and regression tests. Keep changes focused on real user needs. Use synthetic examples rather than customer content, secrets or private data.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for development, testing and reporting instructions. Ask questions in [Discussions](https://github.com/SinanZo/bidi-html-audit/discussions). Submit reproducible cases with synthetic examples; never include customer content or secrets.
 
 ## License
 
