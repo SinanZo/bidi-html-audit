@@ -3,6 +3,8 @@ import argparse
 from dataclasses import dataclass, asdict
 from html.parser import HTMLParser
 import json
+from fnmatch import fnmatchcase
+from urllib.parse import quote
 import os
 import stat
 from pathlib import Path
@@ -101,7 +103,7 @@ def audit(text, fragment=False):
     return parser.findings
 
 
-def expand_inputs(paths):
+def expand_inputs(paths, patterns=()):
     """Yield (path, error) in deterministic order without following discovered links."""
     seen = set()
 
@@ -113,6 +115,8 @@ def expand_inputs(paths):
         return True
 
     for path in paths:
+        if excluded(path, patterns):
+            continue
         try:
             mode = path.lstat().st_mode
         except OSError as exc:
@@ -139,10 +143,11 @@ def expand_inputs(paths):
 
         for root, dirs, files in os.walk(path, topdown=True, onerror=on_error,
                                          followlinks=False):
-            dirs[:] = sorted(d for d in dirs if not (Path(root) / d).is_symlink())
+            dirs[:] = sorted(d for d in dirs if not (Path(root) / d).is_symlink()
+                             and not excluded(Path(root) / d, patterns))
             for name in sorted(files):
                 candidate = Path(root) / name
-                if candidate.suffix.lower() not in ('.html', '.htm'):
+                if candidate.suffix.lower() not in ('.html', '.htm') or excluded(candidate, patterns):
                     continue
                 try:
                     mode = candidate.lstat().st_mode
@@ -160,28 +165,152 @@ def expand_inputs(paths):
             yield path, 'No regular .html or .htm files found in directory.'
 
 
+RULES = {
+    'BIDI000': 'Missing explicit HTML root',
+    'BIDI001': 'Missing document language',
+    'BIDI002': 'Unexpected language tag syntax',
+    'BIDI003': 'Invalid direction value',
+    'BIDI004': 'Language and direction mismatch',
+    'BIDI005': 'Duplicate metadata attribute',
+    'BIDI006': 'Multiple HTML roots',
+    'IO001': 'Input or scan failure',
+}
+
+
+def validate_options(raw):
+    if not isinstance(raw, dict) or set(raw) - {'disable', 'exclude', 'strict', 'fragment'}:
+        raise ValueError('Expected configuration object with disable, exclude, strict or fragment keys.')
+    result = {}
+    for key in ('strict', 'fragment'):
+        value = raw.get(key, False)
+        if type(value) is not bool:
+            raise ValueError(f'{key} must be a boolean.')
+        result[key] = value
+    for key in ('disable', 'exclude'):
+        value = raw.get(key, [])
+        if not isinstance(value, list) or any(not isinstance(v, str) or not v.strip() for v in value):
+            raise ValueError(f'{key} must be an array of non-empty strings.')
+        result[key] = value
+    if set(result['disable']) - (set(RULES) - {'IO001'}):
+        raise ValueError('disable contains an unknown or non-disableable rule.')
+    return result
+
+
+def load_options(path):
+    if path is None:
+        return validate_options({})
+    text = path.read_text(encoding='utf-8-sig')
+    if path.suffix.lower() == '.json':
+        raw = json.loads(text)
+    elif path.suffix.lower() == '.toml':
+        try:
+            import tomllib
+        except ImportError as exc:
+            raise ValueError('TOML requires Python 3.11+; use JSON on Python 3.10.') from exc
+        raw = tomllib.loads(text)
+    else:
+        raise ValueError('Configuration must have a .json or .toml extension.')
+    return validate_options(raw)
+
+
+def excluded(path, patterns):
+    """Match POSIX-style globs against cwd-relative paths and their ancestors."""
+    try:
+        relative = Path(os.path.relpath(path))
+    except ValueError:  # Different drive on Windows.
+        relative = path.absolute()
+    return any(fnmatchcase(p.as_posix(), pattern)
+               for p in (relative, *relative.parents)
+               for pattern in patterns)
+
+
+def sarif_report(rows):
+    results = []
+    for row in rows:
+        path = Path(os.path.abspath(row['file']))
+        try:
+            uri = quote(path.relative_to(Path.cwd()).as_posix(), safe='/')
+        except ValueError:
+            uri = path.as_uri()
+        for finding in row['findings']:
+            location = {'artifactLocation': {'uri': uri}}
+            if finding['code'] != 'IO001':
+                location['region'] = {'startLine': finding['line'],
+                                      'startColumn': finding['column']}
+            results.append({
+                'ruleId': finding['code'],
+                'level': finding['severity'],
+                'message': {'text': finding['message']},
+                'locations': [{'physicalLocation': location}],
+            })
+    return {
+        '$schema': 'https://json.schemastore.org/sarif-2.1.0.json',
+        'version': '2.1.0',
+        'runs': [{
+            'tool': {'driver': {
+                'name': 'Bidi HTML Audit',
+                'informationUri': 'https://github.com/SinanZo/bidi-html-audit',
+                'rules': [{'id': code, 'shortDescription': {'text': description}}
+                          for code, description in RULES.items()],
+            }},
+            'results': results,
+        }],
+    }
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('files', nargs='+', type=Path, metavar='PATH',
                      help='Files or directories (recursively scan .html/.htm)')
     cli.add_argument('--fragment', action='store_true', help='Allow HTML snippets without an html root')
-    cli.add_argument('--json', action='store_true', help='Emit machine-readable results')
+    formats = cli.add_mutually_exclusive_group()
+    formats.add_argument('--json', action='store_true', help='Emit machine-readable results')
+    formats.add_argument('--sarif', action='store_true', help='Emit SARIF 2.1.0 results')
+    cli.add_argument('--config', type=Path, help='Explicit JSON or TOML configuration')
+    cli.add_argument('--disable', action='append', default=[], metavar='RULE', help='Disable a diagnostic rule (repeatable)')
+    cli.add_argument('--exclude', action='append', default=[], metavar='GLOB', help='Exclude a path pattern (repeatable)')
+    cli.add_argument('--severity', choices=('all', 'error'), default='all', help='Filter displayed warnings only')
+    cli.add_argument('--summary', action='store_true', help='Write unfiltered finding totals to stderr')
     cli.add_argument('--strict', action='store_true', help='Fail on warnings as well as errors')
     args = cli.parse_args(argv)
+    try:
+        options = load_options(args.config)
+        options['disable'].extend(args.disable)
+        options['exclude'].extend(args.exclude)
+        options = validate_options(options)
+    except (OSError, ValueError) as exc:
+        cli.error(f'Invalid configuration: {exc}')
+    strict = args.strict or options['strict']
+    fragment = args.fragment or options['fragment']
+    disabled = set(options['disable'])
     results, failed, io_failed = [], False, False
-    for path, scan_error in expand_inputs(args.files):
+    errors = warnings = 0
+    for path, scan_error in expand_inputs(args.files, options['exclude']):
         if scan_error:
             findings = [Finding('IO001',1,1,scan_error)]
             io_failed = True
         else:
             try:
-                findings = audit(path.read_text(encoding='utf-8-sig'), args.fragment)
+                findings = audit(path.read_text(encoding='utf-8-sig'), fragment)
             except (OSError, UnicodeError) as exc:
                 findings = [Finding('IO001',1,1,f'Could not read UTF-8 file ({type(exc).__name__}).')]
                 io_failed = True
-        failed |= any(f.severity == 'error' or args.strict for f in findings)
-        results.append({'file':str(path),'findings':[asdict(f) for f in findings]})
-    if args.json:
+        findings = [f for f in findings if f.code not in disabled]
+        errors += sum(f.severity == 'error' for f in findings)
+        warnings += sum(f.severity == 'warning' for f in findings)
+        failed |= any(f.severity == 'error' or strict for f in findings)
+        visible = [f for f in findings if args.severity == 'all' or f.severity == 'error']
+        results.append({'file':str(path),'findings':[asdict(f) for f in visible]})
+    if not results:
+        io_failed = True
+        errors += 1
+        results.append({'file': str(args.files[0]), 'findings': [asdict(
+            Finding('IO001', 1, 1, 'No inputs remain after exclusions.'))]})
+    if args.summary:
+        print(f'{len(results)} path result(s); {errors} error(s); {warnings} warning(s).', file=sys.stderr)
+    if args.sarif:
+        print(json.dumps(sarif_report(results), ensure_ascii=False, indent=2))
+    elif args.json:
         print(json.dumps(results, ensure_ascii=False, indent=2))
     else:
         for result in results:

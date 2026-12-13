@@ -35,6 +35,19 @@ bidi-html-audit ./public ./landing.html
 
 Directory inputs are scanned recursively for regular `.html` and `.htm` files (case-insensitive). Explicit regular file inputs may use any extension. Entries are visited in sorted order within each directory, and duplicate absolute paths are reported once. Discovered symbolic links and non-regular files are skipped; explicit symbolic link inputs are rejected. An empty directory, missing input or unreadable entry is reported as IO001 with exit code 2, even when other files have lint findings. JSON remains a list of per-path results. Scan only intended build or content directories; this is not a filesystem sandbox.
 
+## Configuration and reporting
+
+Use explicit JSON configuration on Python 3.10+ or TOML on Python 3.11+ (no external parser dependency).
+
+```sh
+bidi-html-audit ./dist --config examples/audit-config.json --summary --sarif > audit.sarif
+bidi-html-audit ./dist --exclude 'dist/vendor' --disable BIDI004 --json
+```
+
+Configuration accepts only `strict` and `fragment` booleans and `disable` and `exclude` arrays of strings. Command-line disable/exclude values are additive; CLI boolean flags enable settings but do not turn off configured flags. Only BIDI000–BIDI006 can be disabled; IO001 remains mandatory. Exclusions use case-sensitive shell-style matching against cwd-relative POSIX paths and their ancestors (a wildcard can span separators); matching directories are skipped. An entirely excluded input set fails with code 2.
+
+Use `--severity error` to hide warnings in the report without changing the exit status. `--summary` writes enabled, unfiltered diagnostic totals to stderr. `--sarif` emits SARIF 2.1.0 JSON; paths outside the current directory use absolute file URIs, so review reports before sharing. GitHub upload and schema certification are not performed by this tool. Configuration errors exit 2 and are printed to stderr. Existing JSON output remains a per-path array.
+
 ## Rules
 
 | Code | Check |

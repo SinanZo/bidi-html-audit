@@ -31,6 +31,10 @@ jobs:
           status=0
           python bidi_audit.py examples --json --strict || status=$?
           test "$status" -eq 1
+      - name: Verify SARIF output
+        run: |
+          python bidi_audit.py examples/valid.html --sarif --config examples/audit-config.json > "$RUNNER_TEMP/bidi.sarif"
+          python -c 'import json, sys; data=json.load(open(sys.argv[1])); assert data["version"]=="2.1.0" and data["runs"][0]["results"]==[]' "$RUNNER_TEMP/bidi.sarif"
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -51,7 +55,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/bidi-venv"
           "$RUNNER_TEMP/bidi-venv/bin/python" -m pip install --no-index --no-deps dist/*.whl
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/bidi-venv/bin/python" -c "from importlib.metadata import version; assert version('bidi-html-audit') == '0.3.0'"
+          "$RUNNER_TEMP/bidi-venv/bin/python" -c "from importlib.metadata import version; assert version('bidi-html-audit') == '0.4.0'"
           "$RUNNER_TEMP/bidi-venv/bin/bidi-html-audit" "$GITHUB_WORKSPACE/examples/valid.html" --strict
           "$RUNNER_TEMP/bidi-venv/bin/python" -m bidi_audit "$GITHUB_WORKSPACE/examples/valid.html" --strict
           status=0
