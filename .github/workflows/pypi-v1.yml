@@ -1,0 +1,77 @@
+name: Build and optionally publish v1.0.0 to PyPI
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish the verified v1.0.0 distributions to PyPI (requires configured publisher)
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: pypi-v1-0-0
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: v1.0.0
+          persist-credentials: false
+      - name: Verify released source
+        run: test "$(git rev-parse HEAD)" = d6560dc3433a309d94d6a75976221eb15a7dc2db
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: "3.12"
+      - name: Test and build
+        run: |
+          python -m unittest discover -s tests -v
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+          test -f dist/bidi_html_audit-1.0.0-py3-none-any.whl
+          test -f dist/bidi_html_audit-1.0.0.tar.gz
+          python -m venv "$RUNNER_TEMP/bidi-release"
+          "$RUNNER_TEMP/bidi-release/bin/python" -m pip install --no-index --no-deps dist/*.whl
+          cd "$RUNNER_TEMP"
+          "$RUNNER_TEMP/bidi-release/bin/python" -c "from importlib.metadata import version; assert version('bidi-html-audit') == '1.0.0'"
+          "$RUNNER_TEMP/bidi-release/bin/bidi-html-audit" "$GITHUB_WORKSPACE/examples/valid.html" --strict
+      - name: Record distribution checksums
+        run: |
+          cd dist
+          sha256sum *.whl *.tar.gz > ../SHA256SUMS
+          cat ../SHA256SUMS
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: bidi-html-audit-v1.0.0-distributions
+          path: |
+            dist/
+            SHA256SUMS
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: build
+    if: github.ref == 'refs/heads/main' && inputs.publish == true
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: pypi
+      url: https://pypi.org/project/bidi-html-audit/
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          name: bidi-html-audit-v1.0.0-distributions
+          path: package
+      - name: Verify distribution checksums
+        working-directory: package/dist
+        run: sha256sum --check ../SHA256SUMS
+      - name: Publish via trusted publisher
+        uses: pypa/gh-action-pypi-publish@ed0c53931b1dc9bd32cbe73a98c7f6766f8a527e
+        with:
+          packages-dir: package/dist/
