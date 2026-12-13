@@ -44,7 +44,7 @@ class AuditTests(unittest.TestCase):
         self.assertEqual(expected_direction('ar-Latn'), 'ltr')
         self.assertEqual(expected_direction('az-Arab'), 'rtl')
     def test_extension(self):
-        self.assertEqual(expected_direction('en-x-arab'), None)
+        self.assertEqual(expected_direction('en-x-arab'), 'ltr')
     def test_comment_not_markup(self):
         self.assertEqual(self.codes('<html lang="en"><!-- <p lang="ar"> --></html>'), [])
     def test_void_does_not_leak(self):
