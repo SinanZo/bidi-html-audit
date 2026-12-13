@@ -26,6 +26,11 @@ jobs:
           status=0
           python bidi_audit.py examples/needs-review.html --json --strict || status=$?
           test "$status" -eq 1
+      - name: Verify recursive scan
+        run: |
+          status=0
+          python bidi_audit.py examples --json --strict || status=$?
+          test "$status" -eq 1
   package:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -46,7 +51,7 @@ jobs:
           python -m venv "$RUNNER_TEMP/bidi-venv"
           "$RUNNER_TEMP/bidi-venv/bin/python" -m pip install --no-index --no-deps dist/*.whl
           cd "$RUNNER_TEMP"
-          "$RUNNER_TEMP/bidi-venv/bin/python" -c "from importlib.metadata import version; assert version('bidi-html-audit') == '0.2.0'"
+          "$RUNNER_TEMP/bidi-venv/bin/python" -c "from importlib.metadata import version; assert version('bidi-html-audit') == '0.3.0'"
           "$RUNNER_TEMP/bidi-venv/bin/bidi-html-audit" "$GITHUB_WORKSPACE/examples/valid.html" --strict
           "$RUNNER_TEMP/bidi-venv/bin/python" -m bidi_audit "$GITHUB_WORKSPACE/examples/valid.html" --strict
           status=0
