@@ -21,6 +21,7 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
       - run: python bidi_audit.py examples/valid.html --strict
+      - run: python bidi_audit.py examples/bilingual-product.html --strict --max-file-bytes 65536
       - name: Verify warning fixture exit status
         run: |
           status=0
@@ -104,6 +105,13 @@ jobs:
         with:
           path: examples/needs-review.html
           strict: 'true'
+      - id: oversized
+        continue-on-error: true
+        uses: ./
+        with:
+          path: examples/bilingual-product.html
+          max-file-bytes: '1'
+          fail-on-findings: 'false'
       - id: missing
         continue-on-error: true
         uses: ./
@@ -118,10 +126,14 @@ jobs:
       - name: Verify failure policy
         env:
           BLOCKING_OUTCOME: ${{ steps.blocking.outcome }}
+          OVERSIZED_OUTCOME: ${{ steps.oversized.outcome }}
+          OVERSIZED_STATUS: ${{ steps.oversized.outputs.exit-code }}
           MISSING_OUTCOME: ${{ steps.missing.outcome }}
           OUTSIDE_OUTCOME: ${{ steps.outside.outcome }}
         run: |
           test "$BLOCKING_OUTCOME" = failure
+          test "$OVERSIZED_OUTCOME" = failure
+          test "$OVERSIZED_STATUS" = 2
           test "$MISSING_OUTCOME" = failure
           test "$OUTSIDE_OUTCOME" = failure
 

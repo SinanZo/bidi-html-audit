@@ -271,6 +271,39 @@ def sarif_report(rows):
     }
 
 
+def nonnegative_bytes(value):
+    """CLI limit, in bytes. Zero preserves the existing unlimited behavior."""
+    try:
+        limit = int(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError("expected a nonnegative byte count") from exc
+    if not 0 <= limit <= sys.maxsize - 1:
+        raise argparse.ArgumentTypeError("expected a supported nonnegative byte count")
+    return limit
+
+
+class InputLimitError(ValueError):
+    """A file exceeds the caller's explicit byte limit."""
+
+
+def read_html(path, max_file_bytes=0):
+    """Read at most limit + 1 bytes; never trust file size metadata alone."""
+    with path.open("rb") as stream:
+        if max_file_bytes:
+            raw = bytearray()
+            while len(raw) <= max_file_bytes:
+                chunk = stream.read(min(65536, max_file_bytes + 1 - len(raw)))
+                if not chunk:
+                    break
+                raw.extend(chunk)
+                if len(raw) > max_file_bytes:
+                    raise InputLimitError("HTML input exceeds configured byte limit")
+        else:
+            raw = stream.read()
+    # Match the universal-newline semantics of the previous Path.read_text.
+    return raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
+
+
 def main(argv=None):
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('files', nargs='+', type=Path, metavar='PATH',
@@ -285,6 +318,8 @@ def main(argv=None):
     cli.add_argument('--severity', choices=('all', 'error'), default='all', help='Filter displayed warnings only')
     cli.add_argument('--summary', action='store_true', help='Write unfiltered finding totals to stderr')
     cli.add_argument('--strict', action='store_true', help='Fail on warnings as well as errors')
+    cli.add_argument('--max-file-bytes', type=nonnegative_bytes, default=0,
+                     help='Reject HTML inputs over this byte count (0: unlimited; default)')
     args = cli.parse_args(argv)
     try:
         options = load_options(args.config)
@@ -304,9 +339,12 @@ def main(argv=None):
             io_failed = True
         else:
             try:
-                findings = audit(path.read_text(encoding='utf-8-sig'), fragment)
+                findings = audit(read_html(path, args.max_file_bytes), fragment)
             except (OSError, UnicodeError) as exc:
                 findings = [Finding('IO001',1,1,f'Could not read UTF-8 file ({type(exc).__name__}).')]
+                io_failed = True
+            except InputLimitError:
+                findings = [Finding('IO001',1,1,'HTML input exceeds configured byte limit.')]
                 io_failed = True
         findings = [f for f in findings if f.code not in disabled]
         errors += sum(f.severity == 'error' for f in findings)

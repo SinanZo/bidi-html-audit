@@ -19,7 +19,7 @@ for value in sys.argv[1:]:
 PY
 report_dir="$(mktemp -d "$RUNNER_TEMP/bidi-audit.XXXXXX")"
 report="$report_dir/report.$BIDI_FORMAT"
-args=( "--$BIDI_FORMAT" --summary )
+args=( "--$BIDI_FORMAT" --summary --max-file-bytes "${BIDI_MAX_FILE_BYTES:-0}" )
 if [[ "$BIDI_STRICT" == true ]]; then args+=(--strict); fi
 if [[ -n "$BIDI_CONFIG" ]]; then args+=(--config "$BIDI_CONFIG"); fi
 status=0

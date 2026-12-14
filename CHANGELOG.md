@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased — P15 candidate
+
+- Optional per-file HTML byte limit for CLI and composite action; mandatory IO001 failures retain exit code 2.
+- Original bilingual reference fixture and reproducible support guidance; portable regression coverage.
+- Existing MIT license and published v1.0.0 version unchanged.
+
 ## 1.0.0 — Release candidate
 
 - Improve direction heuristics for common LTR languages and positional script subtags.

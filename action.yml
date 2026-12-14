@@ -16,6 +16,9 @@ inputs:
   format:
     description: Report format (json or sarif).
     default: json
+  max-file-bytes:
+    description: Maximum bytes per HTML input (0 means unlimited).
+    default: '0'
   fail-on-findings:
     description: Fail on lint findings; input errors always fail.
     default: 'true'
@@ -37,6 +40,7 @@ runs:
         BIDI_CONFIG: ${{ inputs.config }}
         BIDI_STRICT: ${{ inputs.strict }}
         BIDI_FORMAT: ${{ inputs.format }}
+        BIDI_MAX_FILE_BYTES: ${{ inputs.max-file-bytes }}
         BIDI_FAIL: ${{ inputs.fail-on-findings }}
         BIDI_ACTION_DIR: ${{ github.action_path }}
       run: bash "$BIDI_ACTION_DIR/scripts/run-action.sh"
