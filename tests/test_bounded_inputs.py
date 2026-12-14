@@ -63,6 +63,20 @@ class BoundedInputTests(unittest.TestCase):
         self.assertEqual(len(rows), 2)
         self.assertEqual(rows[1]["findings"], [])
 
+    def test_universal_newlines_preserve_diagnostic_location(self):
+        for separator in (b"\r", b"\r\n", b"\n"):
+            raw = separator.join((b'<html lang="en">', b'<p lang="ar">x</p>', b'</html>'))
+            self.path.write_bytes(raw)
+            code, rows = self.run_cli([self.path], "--strict", "--max-file-bytes", str(len(raw)))
+            self.assertEqual(code, 1)
+            self.assertEqual(rows[0]["findings"][0]["line"], 2)
+
+    def test_limit_crosses_read_chunk_boundary(self):
+        raw = b'<html lang="en">' + b"x"*65536 + b"</html>"
+        self.path.write_bytes(raw)
+        self.assertEqual(self.run_cli([self.path], "--max-file-bytes", str(len(raw)))[0], 0)
+        self.assertEqual(self.run_cli([self.path], "--max-file-bytes", str(len(raw)-1))[0], 2)
+
     def test_bilingual_product_example_strict(self):
         code, rows = self.run_cli([ROOT/"examples/bilingual-product.html"], "--strict", "--max-file-bytes", "65536")
         self.assertEqual((code, rows[0]["findings"]), (0, []))

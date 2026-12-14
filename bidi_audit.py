@@ -282,13 +282,26 @@ def nonnegative_bytes(value):
     return limit
 
 
+class InputLimitError(ValueError):
+    """A file exceeds the caller's explicit byte limit."""
+
+
 def read_html(path, max_file_bytes=0):
     """Read at most limit + 1 bytes; never trust file size metadata alone."""
     with path.open("rb") as stream:
-        raw = stream.read(max_file_bytes + 1) if max_file_bytes else stream.read()
-    if max_file_bytes and len(raw) > max_file_bytes:
-        raise ValueError("HTML input exceeds configured byte limit")
-    return raw.decode("utf-8-sig")
+        if max_file_bytes:
+            raw = bytearray()
+            while len(raw) <= max_file_bytes:
+                chunk = stream.read(min(65536, max_file_bytes + 1 - len(raw)))
+                if not chunk:
+                    break
+                raw.extend(chunk)
+                if len(raw) > max_file_bytes:
+                    raise InputLimitError("HTML input exceeds configured byte limit")
+        else:
+            raw = stream.read()
+    # Match the universal-newline semantics of the previous Path.read_text.
+    return raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
 
 
 def main(argv=None):
@@ -330,7 +343,7 @@ def main(argv=None):
             except (OSError, UnicodeError) as exc:
                 findings = [Finding('IO001',1,1,f'Could not read UTF-8 file ({type(exc).__name__}).')]
                 io_failed = True
-            except ValueError:
+            except InputLimitError:
                 findings = [Finding('IO001',1,1,'HTML input exceeds configured byte limit.')]
                 io_failed = True
         findings = [f for f in findings if f.code not in disabled]
