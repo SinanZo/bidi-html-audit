@@ -1,10 +1,31 @@
 # Bidi HTML Audit
 
+[![PyPI version](https://img.shields.io/pypi/v/bidi-html-audit)](https://pypi.org/project/bidi-html-audit/) [![CI](https://github.com/SinanZo/bidi-html-audit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/SinanZo/bidi-html-audit/actions/workflows/ci.yml) [![MIT license](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
+
+[English](README.md) | [العربية](README.ar.md) | [PyPI](https://pypi.org/project/bidi-html-audit/) | [Releases](https://github.com/SinanZo/bidi-html-audit/releases)
+
 Offline, dependency-free HTML linter for language and direction metadata in Arabic/English and other bidirectional interfaces. Intended for rendered HTML and static templates, not JSX source. No uploads, tokens, telemetry or network calls.
+
+## Install from PyPI
+
+Requires Python 3.10 or later. Install the published stable release in your Python environment:
+
+```sh
+python -m pip install bidi-html-audit==1.0.0
+bidi-html-audit --help
+```
+
+If the console script is not on PATH, use the equivalent module command:
+
+```sh
+python -m bidi_audit --help
+```
+
+Point the tool at your own rendered HTML file or build directory, for example `bidi-html-audit ./dist --strict`. No runtime dependencies are required. See [Windows troubleshooting](docs/WINDOWS.md) for user-installation PATH warnings and virtual environments.
 
 ## Install from source
 
-The distribution is not yet published on PyPI. Clone this repository, then from its root run:
+For development, clone this repository and run from its root:
 
 ```sh
 python -m pip install .
@@ -50,7 +71,7 @@ Use `--severity error` to hide warnings in the report without changing the exit 
 
 ## GitHub Actions integration
 
-After the v1.0.0 tag is published, add this step to a Linux workflow after checkout and site build. Python 3.10+ must be available (3.11+ for TOML). Pin to the full reviewed release commit SHA in production; the tag below illustrates usage after release.
+Use the published v1.0.0 tag to add this step to a Linux workflow after checkout and site build. Python 3.10+ must be available (3.11+ for TOML). Pin to the full reviewed release commit SHA in production; the tag below illustrates usage.
 
 ```yaml
 - name: Audit generated HTML
@@ -64,7 +85,7 @@ After the v1.0.0 tag is published, add this step to a Linux workflow after check
 
 Inputs: path (required, one file or directory), config (optional), strict (default false), format (json or sarif, default json), fail-on-findings (default true). Input paths and configuration must resolve within the workspace. No token, package installation, upload or repository write is performed by the action. It is not a filesystem sandbox; use trusted runners and appropriate permissions.
 
-Outputs: report-path is an absolute runner-local path when a report exists; exit-code is the auditor status when the auditor ran. Access the report in subsequent steps using `${{ steps.bidi.outputs.report-path }}`. Invalid settings can fail before outputs exist. Setting fail-on-findings to false permits lint failures (exit 1) only, not input errors (exit 2). Review reports before sharing. No automatic SARIF upload or Marketplace listing is included.
+Outputs: report-path is an absolute runner-local path when a report exists; exit-code is the auditor status when the auditor ran. Access the report in subsequent steps using `${{ steps.bidi.outputs.report-path }}`. Invalid settings can fail before outputs exist. Setting fail-on-findings to false permits lint failures (exit 1) only, not input errors (exit 2). Review reports before sharing. The action does not upload SARIF or manage Marketplace listings.
 
 ## Rules
 
