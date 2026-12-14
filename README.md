@@ -109,6 +109,16 @@ See [release verification](docs/RELEASE.md) and [security policy](SECURITY.md).
 
 Static heuristic only. Does not implement the HTML5 parsing algorithm, validate the full BCP 47 registry, inspect CSS or JavaScript, calculate Unicode bidi rendering, or certify WCAG compliance. Malformed/implicitly closed HTML can affect inheritance results. Direction mismatches are warnings for manual review. Test browser rendering, keyboard access and assistive technology separately.
 
+## Development candidate — bounded HTML and bilingual example
+
+From the reviewed source checkout (not the installed v1.0.0 release):
+
+    python bidi_audit.py examples/bilingual-product.html --strict --max-file-bytes 65536
+
+The optional candidate flag rejects an HTML input larger than the configured number of bytes with IO001 and exit status 2, without reading beyond limit + 1 bytes. Zero is the backwards-compatible unlimited default. Other files are still processed. The composite action candidate accepts max-file-bytes as an optional string input; it never overrides a mandatory IO failure with fail-on-findings. This is a per-file limit, not a total scan budget or sandbox.
+
+The synthetic example shows explicit language/direction, bidirectional isolation and CSS logical properties. Inspect actual browser reflow, focus and assistive-technology behavior independently. See [support](SUPPORT.md) for minimal reproducible reports. These candidate changes do not claim a new release or adoption.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md) for development, testing and reporting instructions. Ask questions in [Discussions](https://github.com/SinanZo/bidi-html-audit/discussions). Submit reproducible cases with synthetic examples; never include customer content or secrets.
